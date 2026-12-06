@@ -94,18 +94,29 @@
   const timeZones = Intl.supportedValuesOf
     ? ["UTC", ...Intl.supportedValuesOf("timeZone").filter((zone) => zone !== "UTC")]
     : [...new Set(catalog.map((city) => city.zone))];
+  const canonicalTimeZoneCache = new Map(timeZones.map((zone) => [zone, zone]));
+  const validTimeZoneCache = new Map(timeZones.map((zone) => [zone, true]));
   let is24Hour = false;
   let pickerMode = "time-zones";
   let selectedContinent = "All";
   let locations;
+  let locationsByContinent = new Map();
   let searchTimer;
   let latestSearch = 0;
   const worldCityResults = new Map();
 
   function canonicalTimeZone(zone) {
+    if (canonicalTimeZoneCache.has(zone)) return canonicalTimeZoneCache.get(zone);
     try {
-      return new Intl.DateTimeFormat("en", { timeZone: zone }).resolvedOptions().timeZone;
+      const canonicalZone = new Intl.DateTimeFormat("en", { timeZone: zone }).resolvedOptions().timeZone;
+      canonicalTimeZoneCache.set(zone, canonicalZone);
+      canonicalTimeZoneCache.set(canonicalZone, canonicalZone);
+      validTimeZoneCache.set(zone, true);
+      validTimeZoneCache.set(canonicalZone, true);
+      return canonicalZone;
     } catch {
+      canonicalTimeZoneCache.set(zone, zone);
+      validTimeZoneCache.set(zone, false);
       return zone;
     }
   }
@@ -144,10 +155,13 @@
 
   function isValidZone(zone) {
     if (typeof zone !== "string") return false;
+    if (validTimeZoneCache.has(zone)) return validTimeZoneCache.get(zone);
     try {
       new Intl.DateTimeFormat("en", { timeZone: zone });
+      validTimeZoneCache.set(zone, true);
       return true;
     } catch {
+      validTimeZoneCache.set(zone, false);
       return false;
     }
   }
@@ -221,9 +235,14 @@
           if (isStarterSet) return defaultLocations;
         }
         const normalized = saved.map(normalizeSavedLocation).filter(Boolean);
-        return normalized.filter((location, index) =>
-          normalized.findIndex((other) => other.key === location.key) === index
-        );
+        const uniqueLocations = [];
+        const seenKeys = new Set();
+        normalized.forEach((location) => {
+          if (seenKeys.has(location.key)) return;
+          seenKeys.add(location.key);
+          uniqueLocations.push(location);
+        });
+        return uniqueLocations;
       }
     } catch (error) {
       console.warn("Could not load saved locations.", error);
@@ -313,6 +332,7 @@
       if (!groupedLocations.has(continent)) groupedLocations.set(continent, []);
       groupedLocations.get(continent).push(location);
     });
+    locationsByContinent = groupedLocations;
       const columns = window.innerWidth <= 480 ? 1 : window.innerWidth <= 700 ? 2 : 3;
       const cardHeight = columns === 1 ? 168 : 184;
       const rowGap = columns === 1 ? 9 : 12;
@@ -340,11 +360,7 @@
 
   function renderContinentSection(section, date) {
       const continent = section.dataset.continent;
-      const continentLocations = locations.filter((location) =>
-        (continents.some((item) => item.name === location.continent)
-          ? location.continent
-          : continentForZone(location.zone)) === continent
-      );
+      const continentLocations = locationsByContinent.get(continent) ?? [];
       const cityGrid = section.querySelector("[data-lazy-grid]");
       if (!cityGrid || cityGrid.dataset.rendered === "true") return;
       cityGrid.dataset.rendered = "true";
@@ -845,7 +861,7 @@
     installButton.setAttribute("aria-expanded", String(opening));
     if (opening) {
       installMenu.querySelector('[role="menuitem"]').focus();
-      if (!window.isSecureContext) {
+      if (location.protocol === "file:" || !window.isSecureContext) {
         showInstallStatus(location.protocol === "file:"
           ? "To install TimeAtlas, open it from a local web server or an HTTPS website. Browsers cannot install a web app directly from a file."
           : "To install TimeAtlas, open it from an HTTPS website or localhost.");
@@ -867,10 +883,10 @@
       android: "Android: open this site in Chrome, tap ⋮, then choose Install app or Add to Home screen.",
       ios: "iPhone / iPad: open this site in Safari, tap Share, choose Add to Home Screen, then tap Add."
     };
-    const secureNotice = window.isSecureContext
-      ? ""
-      : location.protocol === "file:"
-        ? " Open TimeAtlas from a local web server or HTTPS website first; browsers cannot install a web app directly from a file."
+    const secureNotice = location.protocol === "file:"
+      ? " Open TimeAtlas from a local web server or HTTPS website first; browsers cannot install a web app directly from a file."
+      : window.isSecureContext
+        ? ""
         : " Open TimeAtlas from an HTTPS website or localhost first.";
     showInstallStatus(`${instructions[item.dataset.installPlatform] ?? "Choose your device to see installation steps."}${secureNotice}`);
   });
