@@ -1,0 +1,19 @@
+{
+  "name": "timeatlas",
+  "version": "1.0.0",
+  "description": "World time & GMT clock - Check time for locations around the world",
+  "main": "app.js",
+  "scripts": {
+    "test": "echo \"No tests specified\" && exit 0"
+  },
+  "keywords": [
+    "world-clock",
+    "time-zones",
+    "time"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@vercel/analytics": "^2.0.1"
+  }
+}
