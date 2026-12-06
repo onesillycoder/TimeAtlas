@@ -1,4 +1,4 @@
-const CACHE_NAME = "timeatlas-shell-v13";
+const CACHE_NAME = "timeatlas-shell-v14";
 const APP_SHELL = [
   "./",
   "./index.html",

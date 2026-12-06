@@ -770,8 +770,16 @@
   const installMenu = document.getElementById("install-menu");
   const installThisDevice = document.getElementById("install-this-device");
   const installStatus = document.getElementById("install-status");
+  const installLabel = installButton.querySelector(".install-label");
   let installPrompt = null;
   let statusTimer;
+
+  function setInstallPromptAvailable(available) {
+    installButton.dataset.installReady = String(available);
+    installButton.setAttribute("aria-label", available ? "Install TimeAtlas on this device" : "Install TimeAtlas app");
+    installButton.title = available ? "Install TimeAtlas on this device" : "Install TimeAtlas app";
+    installLabel.textContent = available ? "Install TimeAtlas" : "Install app";
+  }
 
   function closeInstallMenu(returnFocus = false) {
     installMenu.hidden = true;
@@ -819,11 +827,13 @@
   window.addEventListener("beforeinstallprompt", (event) => {
     event.preventDefault();
     installPrompt = event;
+    setInstallPromptAvailable(true);
     installThisDevice.hidden = false;
   });
 
   window.addEventListener("appinstalled", () => {
     installPrompt = null;
+    setInstallPromptAvailable(false);
     installThisDevice.hidden = true;
     showInstallStatus("TimeAtlas is installed. You can open it from your apps.");
   });
@@ -832,6 +842,7 @@
     if (!installPrompt) return false;
     const prompt = installPrompt;
     installPrompt = null;
+    setInstallPromptAvailable(false);
     installThisDevice.hidden = true;
     closeInstallMenu();
     try {
@@ -865,6 +876,8 @@
         showInstallStatus(location.protocol === "file:"
           ? "To install TimeAtlas, open it from a local web server or an HTTPS website. Browsers cannot install a web app directly from a file."
           : "To install TimeAtlas, open it from an HTTPS website or localhost.");
+      } else {
+        showInstallStatus("Your browser has not offered a direct install prompt yet. Use Install app in the browser menu, or choose your device below.");
       }
     }
   });
